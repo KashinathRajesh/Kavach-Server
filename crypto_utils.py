@@ -4,14 +4,13 @@ from cryptography.hazmat.primitives import padding
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305
 
-
 def load_aes_key():
     with open("keys/aes.key", "rb") as f:
         return f.read()
 
 def aes_encrypt_text(plaintext: str) -> bytes:
     key = load_aes_key()
-    iv = os.urandom(16)  # AES block size = 16 bytes
+    iv = os.urandom(16)
 
     padder = padding.PKCS7(128).padder()
     padded_data = padder.update(plaintext.encode()) + padder.finalize()
@@ -56,7 +55,7 @@ def chacha_encrypt_text(plaintext: str) -> bytes:
     key = load_chacha_key()
     chacha = ChaCha20Poly1305(key)
 
-    nonce = os.urandom(12)  # REQUIRED size
+    nonce = os.urandom(12)
     ciphertext = chacha.encrypt(nonce, plaintext.encode(), None)
 
     return nonce + ciphertext
@@ -71,7 +70,14 @@ def chacha_decrypt_text(encrypted_data: bytes) -> str:
     plaintext = chacha.decrypt(nonce, ciphertext, None)
     return plaintext.decode()
 
-
+def chacha_decrypt_bytes(encrypted_data: bytes) -> bytes:
+    key = load_chacha_key()
+    chacha = ChaCha20Poly1305(key)
+    
+    nonce = encrypted_data[:12]
+    ciphertext = encrypted_data[12:]
+    
+    return chacha.decrypt(nonce, ciphertext, None)
 
 if __name__ == "__main__":
     msg = "SOS ALERT: GPS LOCATION"

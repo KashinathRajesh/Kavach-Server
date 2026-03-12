@@ -1,7 +1,7 @@
 import os
 from werkzeug.utils import secure_filename
 
-ALLOWED_EXT = set(['jpg','jpeg','png','h264','mp4','json', 'wav', 'txt'])
+ALLOWED_EXT = set(['jpg','jpeg','png','h264','mp4','json', 'wav', 'txt', 'enc'])
 
 def allowed_filename(filename):
     return '.' in filename and filename.rsplit('.',1)[1].lower() in ALLOWED_EXT

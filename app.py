@@ -2,12 +2,12 @@ from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import os
 from database import DB, Alert
-from utils import save_file_safe
-import sys # Added to flush output immediately
+from utils import allowed_filename
+from werkzeug.utils import secure_filename
+import sys
 import json
 import base64
-from crypto_utils import chacha_decrypt_text
-
+from crypto_utils import chacha_decrypt_text, chacha_decrypt_bytes
 
 app = Flask(__name__)
 CORS(app)
@@ -30,24 +30,17 @@ def alerts():
         if not encrypted_payload_b64:
             return jsonify({'status': 'error', 'message': 'Missing encrypted payload'}), 400
 
-        # Decode base64 → bytes
         encrypted_payload = base64.b64decode(encrypted_payload_b64)
 
-        # --- [ENCRYPTION CHECK] START ---
         print("\n" + "*"*50)
         print(" [SECURITY CHECK] RAW ENCRYPTED PAYLOAD (First 50 bytes):")
         print(f" {encrypted_payload[:50]}") 
         print("*"*50 + "\n")
-        # --- [ENCRYPTION CHECK] END ---
 
-        # Decrypt
         decrypted_json = chacha_decrypt_text(encrypted_payload)
 
-        # Convert back to dict
         data = json.loads(decrypted_json)
 
-        
-        # --- [SERVER DEBUG LOG] START ---
         print("\n" + "="*50)
         print(" [SERVER LOG] RECEIVED NEW POST REQUEST")
         print("="*50)
@@ -57,15 +50,13 @@ def alerts():
         rec_loc = data.get('location') or data.get('gps_location')
         print(f" GPS Location:   {rec_loc}") 
         
-        # --- NEW DEBUG LINE ---
         print(f" Battery %:      {data.get('battery_percentage')}")
         
         print(f" Call Status:    {data.get('call_placed_status')}")
         print(f" SMS Status:     {data.get('guardian_sms_status')}")
         print(f" Files Received: {list(files.keys())}")
         print("="*50 + "\n")
-        sys.stdout.flush() # Force print to terminal immediately
-        # --- [SERVER DEBUG LOG] END ---
+        sys.stdout.flush()
 
         device_id = data.get('device_id')
         if not device_id:
@@ -76,21 +67,36 @@ def alerts():
         
         for name in files:
             f = files[name]
-            path = save_file_safe(f, UPLOAD_DIR)
-            if path:
-                print(f" [SERVER LOG] Saved file: {os.path.basename(path)}")
-                saved_filenames.append(os.path.basename(path))
+            if f and allowed_filename(f.filename):
+                filename = secure_filename(f.filename)
+                file_bytes = f.read()
+                
+                if filename.endswith('.enc'):
+                    try:
+                        decrypted_bytes = chacha_decrypt_bytes(file_bytes)
+                        filename = filename[:-4] 
+                        save_path = os.path.join(UPLOAD_DIR, filename)
+                        with open(save_path, 'wb') as out_f:
+                            out_f.write(decrypted_bytes)
+                        print(f" [SERVER LOG] Decrypted and saved file: {filename}")
+                        saved_filenames.append(filename)
+                    except Exception as e:
+                        print(f" [DECRYPTION ERROR] Failed to decrypt {filename}: {str(e)}")
+                else:
+                    save_path = os.path.join(UPLOAD_DIR, filename)
+                    with open(save_path, 'wb') as out_f:
+                        out_f.write(file_bytes)
+                    print(f" [SERVER LOG] Saved file: {filename}")
+                    saved_filenames.append(filename)
         
         location_data = data.get('location')
         if not location_data:
             location_data = data.get('gps_location')
             
-        # --- NEW: Get battery data ---
         battery_data = data.get('battery_percentage')
 
         new_alert = Alert(
             device_id=device_id,
-            # Wrap in str() to handle both boolean (True) and string ("True") data safely
             call_placed_status=str(data.get('call_placed_status', 'false')).lower() == 'true',
             guardian_sms_status=str(data.get('guardian_sms_status', 'false')).lower() == 'true',
             location_sms_status=str(data.get('location_sms_status', 'false')).lower() == 'true',
@@ -116,6 +122,5 @@ def uploaded_file(filename):
 
 if __name__ == '__main__':
     with app.app_context():
-        # This will see the new column and add it
         DB.create_all() 
     app.run(host='0.0.0.0', port=8080, debug=True)
