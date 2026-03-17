@@ -10,16 +10,14 @@ class Alert(DB.Model):
     timestamp = DB.Column(DB.DateTime, default=datetime.datetime.now(datetime.UTC))
     device_id = DB.Column(DB.String(64), nullable=False)
     
+    alert_type = DB.Column(DB.String(50), nullable=True)
+    
     call_placed_status = DB.Column(DB.Boolean, default=False)
     guardian_sms_status = DB.Column(DB.Boolean, default=False)
     location_sms_status = DB.Column(DB.Boolean, default=False)
     
     gps_location = DB.Column(DB.String(255), nullable=True)
-    
-    # --- NEW COLUMN ---
     battery_percentage = DB.Column(DB.String(10), nullable=True)
-    # ------------------
-    
     uploaded_files = DB.Column(DB.String(1024), nullable=True)
 
     def __repr__(self):

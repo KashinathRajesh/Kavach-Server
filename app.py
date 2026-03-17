@@ -46,6 +46,7 @@ def alerts():
         print("="*50)
         print(f" Device ID:      {data.get('device_id')}")
         print(f" Timestamp:      {data.get('timestamp')}")
+        print(f" Alert Type:     {data.get('alert_type')}")
         
         rec_loc = data.get('location') or data.get('gps_location')
         print(f" GPS Location:   {rec_loc}") 
@@ -92,11 +93,10 @@ def alerts():
         location_data = data.get('location')
         if not location_data:
             location_data = data.get('gps_location')
-            
-        battery_data = data.get('battery_percentage')
 
         new_alert = Alert(
             device_id=device_id,
+            alert_type=data.get('alert_type', 'UNKNOWN'),
             call_placed_status=str(data.get('call_placed_status', 'false')).lower() == 'true',
             guardian_sms_status=str(data.get('guardian_sms_status', 'false')).lower() == 'true',
             location_sms_status=str(data.get('location_sms_status', 'false')).lower() == 'true',
